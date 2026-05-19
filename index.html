@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hemithea Akıllı Soğuk Zincir & Blockchain Simülatörü</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <header>
+        <div class="logo">🥛 Hemithea ColdChain <span class="badge">SWA Free Tier</span></div>
+        <div id="contract-status" class="status-ok">Akıllı Sözleşme: AKTİF / GÜVENLİ</div>
+    </header>
+
+    <main>
+        <!-- SOL PANEL: KONTROLLER -->
+        <section class="control-panel">
+            <h2>IoT Telemetri Sürücüsü</h2>
+            <p>Kamyonun yol şartlarını değiştirerek yapay IoT verileri üretin:</p>
+            
+            <div class="btn-group">
+                <button onclick="sendTelemetry('Normal Yol', 2.1)" class="btn btn-success">Normal Seyir (2.1°C)</button>
+                <button onclick="sendTelemetry('Yoğun Trafik / Güneş', 3.8)" class="btn btn-warning">Trafik & Güneş (3.8°C)</button>
+                <button onclick="sendTelemetry('SOĞUTUCU ARIZASI', 6.4)" class="btn btn-danger">🚨 Arıza Tetikle (6.4°C)</button>
+            </div>
+
+            <hr>
+
+            <h2>Siber Güvenlik Odası</h2>
+            <button onclick="simulateAttack()" class="btn btn-attack">Geçmiş Veriyi Manipüle Et (Siber Saldırı)</button>
+            <button onclick="verifyIntegrity()" class="btn btn-verify">Blockchain Ağını Doğrula</button>
+            <div id="integrity-result"></div>
+        </section>
+
+        <!-- SAĞ PANEL: CANLI VERİLER -->
+        <section class="live-data">
+            <h2>Anlık Araç Durumu</h2>
+            <div class="telemetry-grid">
+                <div class="card">
+                    <h3>Sıcaklık</h3>
+                    <p id="txt-temp">-- °C</p>
+                </div>
+                <div class="card">
+                    <h3>Son Konum</h3>
+                    <p id="txt-loc">--</p>
+                </div>
+                <div class="card">
+                    <h3>Blok Sayısı</h3>
+                    <p id="txt-blocks">0</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ALT PANEL: LEDGER -->
+    <footer class="ledger-section">
+        <h2>Kırılmaz Dağıtık Defter (Blockchain Ledger)</h2>
+        <div id="blockchain-ledger" class="ledger-container"></div>
+    </footer>
+
+    <!-- TÜM JAVASCRIPT MOTORU BURADA -->
+    <script>
+        // --- BLOCKCHAIN MOTORU ---
+        async function generateHash(string) {
+            let hash = 0;
+            for (let i = 0; i < string.length; i++) {
+                const char = string.charCodeAt(i);
+                hash = (hash << 5) - hash + char;
+                hash = hash & hash;
+            }
+            return "00" + Math.abs(hash).toString(16);
+        }
+
+        class Block {
+            constructor(index, timestamp, data, previousHash = '') {
+                this.index = index;
+                this.timestamp = timestamp;
+                this.data = data;
+                this.previousHash = previousHash;
+                this.hash = '';
+                this.nonce = 0;
+            }
+
+            async calculateHash() {
+                return await generateHash(this.index + this.timestamp + JSON.stringify(this.data) + this.previousHash + this.nonce);
+            }
+
+            async mineBlock(difficulty) {
+                this.hash = await this.calculateHash();
+                while (this.hash.substring(0, difficulty) !== "00") {
+                    this.nonce++;
+                    this.hash = await this.calculateHash();
+                }
+            }
+        }
+
+        class ColdChainBlockchain {
+            constructor() {
+                this.chain = [];
+                this.difficulty = 2;
+                this.temperatureLimit = 4.0;
+                this.isContractViolated = false;
+            }
+
+            async createGenesisBlock() {
+                const genesisBlock = new Block(0, new Date().toLocaleTimeString(), { info: "Fabrika Çıkışı" }, "0");
+                await genesisBlock.mineBlock(this.difficulty);
+                this.chain.push(genesisBlock);
+            }
+
+            async addIoTDataBlock(iotData) {
+                if (iotData.temperature > this.temperatureLimit) {
+                    this.isContractViolated = true;
+                    iotData.status = "ZİNCİR KIRILDI!";
+                } else {
+                    iotData.status = "GÜVENLİ ONAYLI";
+                }
+
+                const latestBlock = this.chain[this.chain.length - 1];
+                const newBlock = new Block(this.chain.length, new Date().toLocaleTimeString(), iotData, latestBlock.hash);
+                await newBlock.mineBlock(this.difficulty);
+                this.chain.push(newBlock);
+                return { block: newBlock, violated: this.isContractViolated };
+            }
+
+            // DÜZELTME: Buradaki "function" kelimesi kaldırıldı, sınıf yapısına uygun hale getirildi.
+            async isChainValid() {
+                for (let i = 1; i < this.chain.length; i++) {
+                    const currentBlock = this.chain[i];
+                    const previousBlock = this.chain[i - 1];
+
+                    const recalculatedHash = await currentBlock.calculateHash();
+                    if (currentBlock.hash !== recalculatedHash) {
+                        return false;
+                    }
+
+                    if (currentBlock.previousHash !== previousBlock.hash) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        }
+
+        // --- ARAYÜZ YÖNETİMİ ---
+        const HemitheaChain = new ColdChainBlockchain();
+        
+        window.addEventListener('DOMContentLoaded', async () => {
+            await HemitheaChain.createGenesisBlock();
+            renderLedger();
+        });
+
+        async function sendTelemetry(route, temp) {
+            const statusText = document.getElementById('contract-status');
+            const iotPayload = {
+                temperature: temp,
+                routeCondition: route,
+                location: "Bolu Otoban O" + Math.floor(Math.random() * 90 + 10)
+            };
+
+            const result = await HemitheaChain.addIoTDataBlock(iotPayload);
+
+            if(result.violated) {
+                statusText.innerText = "KONTRAK İHLALİ: SOĞUK ZİNCİR KIRILDI! ÖDEME İPTAL.";
+                statusText.className = "status-violated";
+            }
+
+            document.getElementById('txt-temp').innerText = temp + " °C";
+            document.getElementById('txt-loc').innerText = iotPayload.location;
+            renderLedger();
+        }
+
+        function renderLedger() {
+            const container = document.getElementById('blockchain-ledger');
+            container.innerHTML = '';
+            document.getElementById('txt-blocks').innerText = HemitheaChain.chain.length;
+
+            HemitheaChain.chain.forEach(block => {
+                const blockDiv = document.createElement('div');
+                blockDiv.className = `block-card ${block.data.temperature > 4 ? 'block-error' : ''}`;
+                blockDiv.innerHTML = `
+                    <h4>Blok #${block.index}</h4>
+                    <p class="hash-text"><strong>Hash:</strong> ${block.hash.substring(0, 12)}</p>
+                    <p class="hash-text"><strong>Prev:</strong> ${block.previousHash.substring(0, 12)}</p>
+                    <div class="block-data">
+                        <small>Sıcaklık: ${block.data.temperature || 'N/A'}°C</small><br>
+                        <small>${block.data.status || 'OK'}</small>
+                    </div>
+                `;
+                container.appendChild(blockDiv);
+            });
+        }
+
+        function simulateAttack() {
+            if(HemitheaChain.chain.length > 1) {
+                HemitheaChain.chain[1].data.temperature = 99.9; 
+                HemitheaChain.chain[1].data.status = "MANİPÜLE EDİLDİ";
+                
+                const resultDiv = document.getElementById('integrity-result');
+                resultDiv.innerText = "Saldırı Yapıldı: Blok #1 verisi veri tabanından sızılıp değiştirildi! Şimdi ağı doğrulayın.";
+                resultDiv.className = "text-danger";
+                
+                renderLedger();
+            } else {
+                const resultDiv = document.getElementById('integrity-result');
+                resultDiv.innerText = "⚠️ Önce yukarıdaki IoT butonlarına basarak birkaç blok üretmelisiniz!";
+                resultDiv.className = "text-warning";
+            }
+        }
+
+        async function verifyIntegrity() {
+            const resultDiv = document.getElementById('integrity-result');
+            const isValid = await HemitheaChain.isChainValid();
+            if(isValid) {
+                resultDiv.innerText = "Ağ Durumu: GÜVENLİ. Tüm kriptografik zincir doğruluğunu koruyor.";
+                resultDiv.className = "text-success";
+            } else {
+                resultDiv.innerText = "🚨 TEHLİKE: ZİNCİR BOZULMUŞ! Geçmişe yönelik manipülasyon algılandı, blok bütünlüğü reddedildi.";
+                resultDiv.className = "text-danger";
+                
+                const statusText = document.getElementById('contract-status');
+                statusText.innerText = "SİSTEM GÜVENLİĞİ İHLAL EDİLDİ: SİBER SALDIRI!";
+                statusText.className = "status-violated";
+            }
+        }
+    </script>
+</body>
+</html>
